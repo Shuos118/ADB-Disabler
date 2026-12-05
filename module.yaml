@@ -4,6 +4,6 @@ name: ADB Disabler
 summary: Blocks adb,dev options,OEM unlock at boot
 description: README.md
 license: GPL-3.0-or-later
-homepage: https://github.com/Shuoh118/ADB-Disabler
-support: https://github.com/Shuoh118/ADB-Disabler/issues
+homepage: https://github.com/Shuos118/ADB-Disabler
+support: https://github.com/Shuos118/ADB-Disabler/issues
 icon: icon.png
