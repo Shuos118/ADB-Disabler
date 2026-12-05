@@ -7,7 +7,7 @@
 
 ## Install
 
-Download `ADB-Disabler-1.1.0.zip`, flash it in your manager, and reboot.
+Download `ADB-Disabler-1.1.1.zip`, flash it in your manager, and reboot.
 
 | Manager | Version |
 |---|---|
@@ -25,6 +25,10 @@ Download `ADB-Disabler-1.1.0.zip`, flash it in your manager, and reboot.
 
 The interface is built with [miuix-vue](https://github.com/YuKongA/miuix-vue)
 and follows the Miuix / HyperOS design language.
+
+A built-in language panel follows the system language by default and also lets
+you pick one manually: 简体中文, 繁體中文, English, 日本語, 한국어, Русский,
+Español, Deutsch, Français, Português.
 
 ## Build
 

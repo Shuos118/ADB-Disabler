@@ -7,7 +7,7 @@
 
 ## 安装
 
-下载 `ADB-Disabler-1.1.0.zip`，在管理器里刷入重启
+下载 `ADB-Disabler-1.1.1.zip`，在管理器里刷入重启
 
 | 管理器 | 版本要求 |
 |---|---|
@@ -24,6 +24,9 @@
 | Magisk | 安装 [MMRL](https://github.com/MMRLApp/MMRL)，并在模块设置中允许 **高级 KernelSU API** |
 
 界面基于 [miuix-vue](https://github.com/YuKongA/miuix-vue)构建，采用 Miuix / HyperOS 设计语言。
+
+内置语言面板，默认跟随系统语言，可手动指定：简体中文、繁體中文、English、
+日本語、한국어、Русский、Español、Deutsch、Français、Português。
 
 ## 构建
 

@@ -44,6 +44,12 @@ import wechatQr from './assets/sponsor-wechat.png'
 import alipayQr from './assets/sponsor-alipay.png'
 import qqQr from './assets/sponsor-qq.png'
 import {
+  LANGUAGE_OPTIONS,
+  detectSystemLanguage,
+  isSupportedLang,
+  translate,
+} from './i18n'
+import {
   STATUS_CMD,
   bridgeName,
   clearLog,
@@ -60,6 +66,7 @@ import {
 } from './bridge'
 
 const THEME_KEY = 'adbdisabler.theme'
+const LANG_KEY = 'adbdisabler.lang'
 const THEME_META_COLOR = { light: '#f7f7f7', dark: '#000000' }
 const RING = 2 * Math.PI * 23
 
@@ -78,6 +85,96 @@ watch(theme, (value) => {
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) meta.setAttribute('content', THEME_META_COLOR[value] ?? THEME_META_COLOR.light)
 })
+
+// ---------------------------------------------------------------------------
+// Language
+// ---------------------------------------------------------------------------
+
+const langSheet = ref(false)
+const langScrollEl = ref(null)
+const systemLang = ref(detectSystemLanguage())
+
+function readSavedLang() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY)
+    if (saved === 'auto') return 'auto'
+    if (saved && isSupportedLang(saved)) return saved
+  } catch {}
+  return 'auto'
+}
+
+const langMode = ref(readSavedLang())
+const activeLang = computed(() =>
+  langMode.value === 'auto' ? systemLang.value : langMode.value,
+)
+
+function t(key, params) {
+  return translate(activeLang.value, key, params)
+}
+
+// Native label of the effective locale, used by the "follow system" row.
+const activeLangNative = computed(() => {
+  const found = LANGUAGE_OPTIONS.find((option) => option.id === activeLang.value)
+  return found?.native ?? activeLang.value
+})
+
+const languageOptions = computed(() =>
+  LANGUAGE_OPTIONS.map((option) => ({
+    id: option.id,
+    title: option.id === 'auto' ? t('lang.auto') : option.native,
+    code: option.id === 'auto' ? '' : option.id,
+  })),
+)
+
+function toggleLangPanel() {
+  dismissNewestSnackbar()
+  langSheet.value = !langSheet.value
+  nextTick(syncLangMask)
+}
+
+function syncLangMask() {
+  const el = langScrollEl.value
+  if (!el) return
+  el.classList.toggle(
+    'at-end',
+    el.scrollTop + el.clientHeight >= el.scrollHeight - 2,
+  )
+}
+
+function onDocClick(event) {
+  if (!langSheet.value) return
+  if (event.target instanceof Element && event.target.closest('.lang-wrap')) return
+  langSheet.value = false
+}
+
+function setLanguage(id) {
+  langMode.value = id === 'auto' || isSupportedLang(id) ? id : 'auto'
+  try {
+    localStorage.setItem(LANG_KEY, langMode.value)
+  } catch {}
+  langSheet.value = false
+}
+
+function onSystemLangChange() {
+  systemLang.value = detectSystemLanguage()
+}
+
+function onGlobalKeydown(event) {
+  if (event.key === 'Escape' && langSheet.value) langSheet.value = false
+}
+
+// The user can change the device language while the WebUI stays open.
+if (typeof window !== 'undefined') {
+  window.addEventListener('languagechange', onSystemLangChange)
+}
+
+watch(
+  activeLang,
+  (value) => {
+    document.documentElement.setAttribute('lang', value)
+  },
+  { immediate: true },
+)
 
 const status = reactive({
   moddir: '',
@@ -160,13 +257,13 @@ async function refresh({ silent = false } = {}) {
     } else {
       const res = await exec(STATUS_CMD)
       if (res.code !== 0 && !res.out) {
-        throw new Error(firstLine(res.err) || `状态查询失败（退出码 ${res.code}）`)
+        throw new Error(firstLine(res.err) || t('err.status', { code: res.code }))
       }
       applyStatus(parseStatus(res.out))
     }
     fatal.value = ''
   } catch (error) {
-    fatal.value = error?.message || '无法读取模块状态'
+    fatal.value = error?.message || t('err.read')
   } finally {
     refreshing.value = false
     loading.value = false
@@ -202,27 +299,27 @@ const oemState = computed(() => {
 const items = computed(() => [
   {
     key: 'adb',
-    title: 'USB 调试',
-    summary: '关闭 USB 调试',
-    short: 'ADB',
+    title: t('item.adb.title'),
+    summary: t('item.adb.summary'),
+    short: t('item.adb.short'),
     icon: Link,
     tone: 'blue',
     state: adbState.value,
   },
   {
     key: 'dev',
-    title: '开发者选项',
-    summary: '关闭并隐藏设置中的开发者入口',
-    short: '开发者',
+    title: t('item.dev.title'),
+    summary: t('item.dev.summary'),
+    short: t('item.dev.short'),
     icon: Settings,
     tone: 'violet',
     state: devState.value,
   },
   {
     key: 'oem',
-    title: 'OEM 解锁',
-    summary: '关闭并在设置隐藏 OEM 解锁',
-    short: 'OEM',
+    title: t('item.oem.title'),
+    summary: t('item.oem.summary'),
+    short: t('item.oem.short'),
     icon: Unlock,
     tone: 'orange',
     state: oemState.value,
@@ -241,24 +338,16 @@ const posture = computed(() => {
   return 'partial'
 })
 
-const CN_NUM = ['零', '一', '二', '三']
-
 const headline = computed(() => {
-  if (loading.value) return '正在读取'
-  if (hasUnknown.value) return '状态未知'
-  const count = sealedCount.value
-  if (count === 0) return '已关闭'
-  if (count === 3) return '全部已开启'
-  return `已开启${CN_NUM[count]}项`
+  if (loading.value) return t('hero.reading')
+  if (hasUnknown.value) return t('hero.headline.unknown')
+  return t(`hero.headline.${sealedCount.value}`)
 })
 
 const subline = computed(() => {
-  if (loading.value) return '正在通过模块管理器读取系统属性…'
-  if (hasUnknown.value) return '部分属性无法读取，请确认 root 权限'
-  const count = sealedCount.value
-  if (count === 0) return '三项防护全部关闭，设备处于可调试状态'
-  if (count < 3) return `已开启${CN_NUM[count]}项，仍有${CN_NUM[3 - count]}项未开启`
-  return 'ADB、开发者选项与 OEM 解锁均处于拦截状态'
+  if (loading.value) return t('hero.sub.loading')
+  if (hasUnknown.value) return t('hero.sub.unknown')
+  return t(`hero.sub.${sealedCount.value}`)
 })
 
 const ringOffset = computed(() => RING * (1 - sealedCount.value / 3))
@@ -267,31 +356,33 @@ const busy = computed(
   () => sealing.value || Object.keys(pending).some((key) => pending[key]),
 )
 
-const moduleVersion = computed(() => status.version || '1.1.0')
-const deviceModel = computed(() => status.model || status.modelAlt || '未知设备')
+const moduleVersion = computed(() => status.version || '1.1.1')
+const deviceModel = computed(
+  () => status.model || status.modelAlt || t('diag.unknownDevice'),
+)
 
 const environmentText = computed(() => {
-  if (isDemo) return '浏览器预览'
+  if (isDemo) return t('env.demo')
   if (status.manager && status.manager !== 'Unknown') return status.manager
   return isMMRL ? 'MMRL' : bridgeName
 })
 
 const autoStartText = computed(() => {
-  if (status.disabled === '1') return '模块已停用'
-  if (status.service === '0') return '缺少 service.sh'
-  return '开机自动执行'
+  if (status.disabled === '1') return t('autostart.disabled')
+  if (status.service === '0') return t('autostart.missing')
+  return t('autostart.ok')
 })
 
 const lastRunText = computed(() => relativeTime(status.lastRun))
 
 const diagnostics = computed(() => [
-  ['运行环境', environmentText.value],
-  ['WebUI 接口', isDemo ? '无（模拟数据）' : isMMRL ? 'KernelSU API · MMRL' : 'KernelSU API'],
-  ['UID', status.uid || '—'],
-  ['模块目录', status.moddir || '—'],
-  ['模块版本', moduleVersion.value],
-  ['开机自启', autoStartText.value],
-  ['resetprop', status.resetprop || '未找到'],
+  [t('diag.env'), environmentText.value],
+  [t('diag.api'), isDemo ? t('diag.demoApi') : isMMRL ? 'KernelSU API · MMRL' : 'KernelSU API'],
+  [t('diag.uid'), status.uid || '—'],
+  [t('diag.moddir'), status.moddir || '—'],
+  [t('diag.version'), moduleVersion.value],
+  [t('diag.autostart'), autoStartText.value],
+  ['resetprop', status.resetprop || t('diag.notFound')],
   ['ro.debuggable', status.debuggable || '—'],
   ['ro.adb.secure', status.adbSecure || '—'],
   ['adb_enabled', status.adbEnabled || '—'],
@@ -302,8 +393,8 @@ const diagnostics = computed(() => [
   ['init.svc.adbd', status.adbd || '—'],
   ['sys.boot_completed', status.boot || '—'],
   ['persist.sys.usb.config', status.usbConfig || '—'],
-  ['设备', `${deviceModel.value} · Android ${status.android || '—'} (SDK ${status.sdk || '—'})`],
-  ['上次执行', lastRunText.value],
+  [t('diag.device'), `${deviceModel.value} · Android ${status.android || '—'} (SDK ${status.sdk || '—'})`],
+  [t('diag.lastRun'), lastRunText.value],
 ])
 
 const logSheet = ref(false)
@@ -315,21 +406,23 @@ const logText = ref('')
 const logLoading = ref(false)
 let heartTimer = null
 
-const sponsorMethods = [
-  { id: 'wechat', label: '微信', hint: '打开微信扫一扫', image: wechatQr },
-  { id: 'alipay', label: '支付宝', hint: '打开支付宝扫一扫', image: alipayQr },
-  { id: 'qq', label: 'QQ', hint: '用 QQ 扫一扫', image: qqQr },
-]
+const sponsorMethods = computed(() => [
+  { id: 'wechat', label: t('sponsor.wechat'), hint: t('sponsor.wechatHint'), image: wechatQr },
+  { id: 'alipay', label: t('sponsor.alipay'), hint: t('sponsor.alipayHint'), image: alipayQr },
+  { id: 'qq', label: t('sponsor.qq'), hint: t('sponsor.qqHint'), image: qqQr },
+])
 
 const currentSponsor = computed(
-  () => sponsorMethods.find((method) => method.id === sponsorMethod.value) ?? sponsorMethods[0],
+  () =>
+    sponsorMethods.value.find((method) => method.id === sponsorMethod.value) ??
+    sponsorMethods.value[0],
 )
 
 const confirmState = reactive({
   open: false,
   title: '',
   summary: '',
-  confirmText: '确认',
+  confirmText: '',
   danger: false,
   action: null,
 })
@@ -340,7 +433,7 @@ function askConfirm(options) {
     open: true,
     title: '',
     summary: '',
-    confirmText: '确认',
+    confirmText: t('confirm.ok'),
     danger: false,
     action: null,
     ...options,
@@ -354,7 +447,11 @@ async function runConfirm() {
 }
 
 const stateText = (state) =>
-  state === 'ok' ? '已拦截' : state === 'open' ? '未拦截' : '未知'
+  state === 'ok'
+    ? t('state.ok')
+    : state === 'open'
+      ? t('state.open')
+      : t('state.unknown')
 
 const isChecked = (item) =>
   item.key in optimistic ? optimistic[item.key] : item.state === 'ok'
@@ -364,9 +461,9 @@ function onToggle(item, value) {
 
   if (!value) {
     askConfirm({
-      title: `关闭「${item.title}」防护？`,
-      summary: '该操作会立即放开这项防护，直到下次开机由 service.sh 重新启用。',
-      confirmText: '仍然关闭',
+      title: t('confirm.disable.title', { name: item.title }),
+      summary: t('confirm.disable.summary'),
+      confirmText: t('confirm.disable.confirm'),
       danger: true,
       action: () => applyProtection(item.key, false),
     })
@@ -385,18 +482,20 @@ async function applyProtection(key, on) {
   try {
     const res = await setProtection(key, on)
     if (res.code !== 0) {
-      throw new Error(firstLine(res.err) || `退出码 ${res.code}`)
+      throw new Error(firstLine(res.err) || `#${res.code}`)
     }
     showSnackbar({
       message:
         key === 'adb' && !on
-          ? 'USB 调试已放开，开发者选项同时启用'
-          : `${item.title}已${on ? '开启防护' : '放开'}`,
+          ? t('toast.adbOpen')
+          : on
+            ? t('toast.protected', { name: item.title })
+            : t('toast.released', { name: item.title }),
       duration: 'short',
     })
   } catch (error) {
     showSnackbar({
-      message: `${item.title}操作失败：${shortError(error)}`,
+      message: t('toast.fail', { name: item.title, msg: shortError(error) }),
       duration: 'long',
     })
   } finally {
@@ -412,10 +511,10 @@ async function sealNow() {
   sealing.value = true
   try {
     const res = await sealAll()
-    if (res.code !== 0) throw new Error(firstLine(res.err) || `退出码 ${res.code}`)
-    showSnackbar({ message: '已重新启用全部防护', duration: 'short' })
+    if (res.code !== 0) throw new Error(firstLine(res.err) || `#${res.code}`)
+    showSnackbar({ message: t('toast.sealOk'), duration: 'short' })
   } catch (error) {
-    showSnackbar({ message: `启用失败：${shortError(error)}`, duration: 'long' })
+    showSnackbar({ message: t('toast.sealFail', { msg: shortError(error) }), duration: 'long' })
   } finally {
     sealing.value = false
     await delay(600)
@@ -438,9 +537,9 @@ async function refreshLog() {
   logLoading.value = true
   try {
     const res = await readLog()
-    logText.value = String(res.out ?? '').trimEnd() || '暂无运行日志'
+    logText.value = String(res.out ?? '').trimEnd() || t('sheet.log.empty')
   } catch (error) {
-    logText.value = `读取日志失败：${shortError(error)}`
+    logText.value = t('sheet.log.readFail', { msg: shortError(error) })
   } finally {
     logLoading.value = false
   }
@@ -448,31 +547,40 @@ async function refreshLog() {
 
 function askClearLog() {
   askConfirm({
-    title: '清空运行日志？',
-    summary: '将删除 /data/adb/adbdisabler/service.log 中的全部记录。',
-    confirmText: '清空',
+    title: t('confirm.clearLog.title'),
+    summary: t('confirm.clearLog.summary'),
+    confirmText: t('confirm.clearLog.confirm'),
     danger: true,
     action: async () => {
       const res = await clearLog()
       if (res.code !== 0) {
-        showSnackbar({ message: `清空失败：${firstLine(res.err) || res.code}`, duration: 'long' })
+        showSnackbar({
+          message: t('sheet.log.clearFail', { msg: firstLine(res.err) || res.code }),
+          duration: 'long',
+        })
         return
       }
       await refreshLog()
-      showSnackbar({ message: '运行日志已清空', duration: 'short' })
+      showSnackbar({ message: t('sheet.log.cleared'), duration: 'short' })
     },
   })
 }
 
 async function copyLog() {
   const ok = await copyText(logText.value)
-  showSnackbar({ message: ok ? '日志已复制' : '复制失败，请手动选择文本', duration: 'short' })
+  showSnackbar({
+    message: ok ? t('sheet.log.copied') : t('sheet.log.copyFail'),
+    duration: 'short',
+  })
 }
 
 async function copyDiag() {
   const text = diagnostics.value.map(([key, value]) => `${key}: ${value}`).join('\n')
   const ok = await copyText(text)
-  showSnackbar({ message: ok ? '诊断信息已复制' : '复制失败，请手动选择文本', duration: 'short' })
+  showSnackbar({
+    message: ok ? t('sheet.diag.copied') : t('sheet.log.copyFail'),
+    duration: 'short',
+  })
 }
 
 function pulseHeart() {
@@ -619,21 +727,21 @@ function firstLine(text) {
 }
 
 function shortError(error) {
-  const message = firstLine(error?.message ?? error) || '未知错误'
+  const message = firstLine(error?.message ?? error) || t('err.unknown')
   return message.length > 90 ? `${message.slice(0, 90)}…` : message
 }
 
 function relativeTime(epoch) {
   const seconds = Number(epoch)
-  if (!seconds || Number.isNaN(seconds)) return '尚未运行'
+  if (!seconds || Number.isNaN(seconds)) return t('diag.never')
   const then = new Date(seconds * 1000)
   const diff = (nowTick.value - then.getTime()) / 1000
   const pad = (value) => String(value).padStart(2, '0')
 
-  if (diff < 60) return '刚刚'
-  if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`
-  if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`
-  return `${then.getMonth() + 1}月${then.getDate()}日 ${pad(then.getHours())}:${pad(then.getMinutes())}`
+  if (diff < 60) return t('time.justNow')
+  if (diff < 3600) return t('time.minutesAgo', { n: Math.floor(diff / 60) })
+  if (diff < 86400) return t('time.hoursAgo', { n: Math.floor(diff / 3600) })
+  return `${then.getMonth() + 1}/${then.getDate()} ${pad(then.getHours())}:${pad(then.getMinutes())}`
 }
 
 let timer = null
@@ -647,12 +755,19 @@ onMounted(() => {
     if (document.visibilityState === 'visible' && !busy.value) refresh({ silent: true })
   }, 20000)
   document.addEventListener('visibilitychange', onVisibility)
+  document.addEventListener('keydown', onGlobalKeydown)
+  document.addEventListener('click', onDocClick)
 })
 
 onBeforeUnmount(() => {
   if (timer) clearInterval(timer)
   if (heartTimer) clearTimeout(heartTimer)
   document.removeEventListener('visibilitychange', onVisibility)
+  document.removeEventListener('keydown', onGlobalKeydown)
+  document.removeEventListener('click', onDocClick)
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('languagechange', onSystemLangChange)
+  }
 })
 </script>
 
@@ -665,18 +780,74 @@ onBeforeUnmount(() => {
         </div>
         <div class="brand-text">
           <h1 class="brand-title">ADB Disabler</h1>
-          <p class="brand-sub">ADB 控制台</p>
+          <p class="brand-sub">{{ t('header.sub') }}</p>
         </div>
         <div class="header-actions">
           <MiuixIconButton
-            aria-label="刷新状态"
+            :aria-label="t('a11y.refresh')"
             :class="{ 'is-spinning': refreshing }"
             @click="refresh()"
           >
             <MiuixIcon :icon="Refresh" :size="20" />
           </MiuixIconButton>
+          <div class="lang-wrap">
+            <MiuixIconButton
+              :aria-label="t('a11y.language')"
+              aria-haspopup="listbox"
+              :aria-expanded="langSheet ? 'true' : 'false'"
+              :class="{ 'is-accent': langMode !== 'auto', 'is-open': langSheet }"
+              @click="toggleLangPanel"
+            >
+              <svg
+                class="lang-glyph"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path
+                  d="M3.2 12h17.6M12 3c2.4 2.7 3.6 5.7 3.6 9s-1.2 6.3-3.6 9c-2.4-2.7-3.6-5.7-3.6-9S9.6 5.7 12 3z"
+                />
+              </svg>
+            </MiuixIconButton>
+            <Transition name="lang-pop">
+              <div
+                v-if="langSheet"
+                class="lang-pop"
+                role="listbox"
+                :aria-label="t('lang.title')"
+              >
+                <div class="lang-pop__title">{{ t('lang.title') }}</div>
+                <div
+                  ref="langScrollEl"
+                  class="lang-scroll"
+                  @scroll.passive="syncLangMask"
+                >
+                  <button
+                    v-for="option in languageOptions"
+                    :key="option.id"
+                    class="lang-row"
+                    type="button"
+                    role="option"
+                    :aria-selected="langMode === option.id ? 'true' : 'false'"
+                    @click="setLanguage(option.id)"
+                  >
+                    <span class="lang-row__native">{{ option.title }}</span>
+                    <span class="lang-row__code">{{ option.code }}</span>
+                    <svg class="lang-row__check" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M5 12.5l4.5 4.5L19 7" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </Transition>
+          </div>
           <MiuixIconButton
-            :aria-label="theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'"
+            :aria-label="theme === 'dark' ? t('a11y.theme.light') : t('a11y.theme.dark')"
             @click="toggleTheme"
           >
             <span class="theme-toggle-icon">
@@ -715,8 +886,8 @@ onBeforeUnmount(() => {
         <div class="notice__row">
           <MiuixIcon :icon="Info" :size="18" />
           <div class="notice__copy">
-            <b>浏览器预览</b>
-            <span>未检测到模块管理器，当前显示模拟数据。</span>
+            <b>{{ t('notice.demo.title') }}</b>
+            <span>{{ t('notice.demo.text') }}</span>
           </div>
         </div>
       </MiuixCard>
@@ -725,8 +896,8 @@ onBeforeUnmount(() => {
         <div class="notice__row">
           <MiuixIcon :icon="Info" :size="18" />
           <div class="notice__copy">
-            <b>MMRL 授权未开启</b>
-            <span>请在 MMRL 的模块设置中允许本模块使用「高级 KernelSU API」，然后重新打开 WebUI。</span>
+            <b>{{ t('notice.grant.title') }}</b>
+            <span>{{ t('notice.grant.text') }}</span>
           </div>
         </div>
       </MiuixCard>
@@ -735,7 +906,7 @@ onBeforeUnmount(() => {
         <div class="notice__row">
           <MiuixIcon :icon="Info" :size="18" />
           <div class="notice__copy">
-            <b>读取失败</b>
+            <b>{{ t('notice.fatal.title') }}</b>
             <span>{{ fatal }}</span>
           </div>
         </div>
@@ -748,8 +919,8 @@ onBeforeUnmount(() => {
         <div class="notice__row">
           <MiuixIcon :icon="Info" :size="18" />
           <div class="notice__copy">
-            <b>未找到 resetprop</b>
-            <span>请确认当前管理器提供 resetprop，否则部分防护无法生效。</span>
+            <b>{{ t('notice.resetprop.title') }}</b>
+            <span>{{ t('notice.resetprop.text') }}</span>
           </div>
         </div>
       </MiuixCard>
@@ -761,8 +932,8 @@ onBeforeUnmount(() => {
         <div class="notice__row">
           <MiuixIcon :icon="Info" :size="18" />
           <div class="notice__copy">
-            <b>模块已停用</b>
-            <span>service.sh 不会在开机时执行，请在管理器中重新启用模块。</span>
+            <b>{{ t('notice.disabled.title') }}</b>
+            <span>{{ t('notice.disabled.text') }}</span>
           </div>
         </div>
       </MiuixCard>
@@ -779,7 +950,7 @@ onBeforeUnmount(() => {
           <div class="hero__copy">
             <span class="hero__eyebrow">
               <i class="live-dot"></i>
-              {{ loading ? '正在读取' : 'SECURITY POSTURE' }}
+              {{ loading ? t('hero.reading') : 'SECURITY POSTURE' }}
             </span>
             <h2 class="hero__title">{{ headline }}</h2>
             <p class="hero__sub">{{ subline }}</p>
@@ -815,7 +986,7 @@ onBeforeUnmount(() => {
         <div class="hero__tape">BOOT-TIME ENFORCEMENT</div>
       </MiuixCard>
 
-      <MiuixSmallTitle class="section-title">防护项</MiuixSmallTitle>
+      <MiuixSmallTitle class="section-title">{{ t('section.protect') }}</MiuixSmallTitle>
       <MiuixCard class="list-card reveal">
         <template v-for="(item, index) in items" :key="item.key">
           <MiuixDivider v-if="index" class="row-divider" />
@@ -832,27 +1003,27 @@ onBeforeUnmount(() => {
               </span>
             </template>
             <template #end>
-              <span v-if="pending[item.key]" class="row-pending">处理中</span>
+              <span v-if="pending[item.key]" class="row-pending">{{ t('row.pending') }}</span>
             </template>
           </MiuixSwitchPreference>
         </template>
       </MiuixCard>
 
-      <MiuixSmallTitle class="section-title">操作</MiuixSmallTitle>
+      <MiuixSmallTitle class="section-title">{{ t('section.actions') }}</MiuixSmallTitle>
       <div class="button-stack reveal">
         <MiuixButton class="btn-xl btn-primary-xl" type="primary" :disabled="busy" @click="sealNow">
           <span class="btn-inner">
             <MiuixIcon :icon="sealing ? Refresh : Lock" :size="19" />
-            <span>{{ sealing ? '正在启用…' : '立即启用' }}</span>
+            <span>{{ sealing ? t('action.sealing') : t('action.seal') }}</span>
           </span>
         </MiuixButton>
       </div>
 
-      <MiuixSmallTitle class="section-title">模块</MiuixSmallTitle>
+      <MiuixSmallTitle class="section-title">{{ t('section.module') }}</MiuixSmallTitle>
       <MiuixCard class="list-card reveal">
         <MiuixArrowPreference
-          title="运行日志"
-          summary="最近 200 行运行记录"
+          :title="t('row.log.title')"
+          :summary="t('row.log.summary')"
           @click="openLog"
         >
           <template #start>
@@ -861,8 +1032,8 @@ onBeforeUnmount(() => {
         </MiuixArrowPreference>
         <MiuixDivider class="row-divider" />
         <MiuixArrowPreference
-          title="诊断信息"
-          summary="属性、环境与设备细节"
+          :title="t('row.diag.title')"
+          :summary="t('row.diag.summary')"
           @click="openDiag"
         >
           <template #start>
@@ -874,42 +1045,42 @@ onBeforeUnmount(() => {
       <footer class="footnote">
         <button class="sponsor-entry" type="button" @click="sponsorOpen = true">
           <MiuixIcon :icon="FavoritesFill" :size="16" />
-          <span>赞助开发</span>
+          <span>{{ t('footer.sponsor') }}</span>
         </button>
         <p class="footnote__meta">ADB Disabler · GPL-3.0</p>
       </footer>
       </template>
     </div>
 
-    <MiuixBottomSheet v-model="logSheet" title="运行日志">
+    <MiuixBottomSheet v-model="logSheet" :title="t('sheet.log.title')">
       <template #end-action>
-        <MiuixIconButton aria-label="刷新日志" @click="refreshLog">
+        <MiuixIconButton :aria-label="t('sheet.log.refresh')" @click="refreshLog">
           <MiuixIcon :icon="Refresh" :size="19" />
         </MiuixIconButton>
       </template>
       <div class="sheet-body">
-        <p class="sheet-hint">最近 200 行 · 由 service.sh 与 WebUI 追加</p>
+        <p class="sheet-hint">{{ t('sheet.log.hint') }}</p>
         <pre class="log-view">{{ logText }}</pre>
         <div class="sheet-actions">
           <MiuixButton class="sheet-btn" @click="copyLog">
             <span class="btn-inner">
               <MiuixIcon :icon="Copy" :size="17" />
-              <span>复制</span>
+              <span>{{ t('sheet.log.copy') }}</span>
             </span>
           </MiuixButton>
           <MiuixButton class="sheet-btn sheet-btn--danger" @click="askClearLog">
             <span class="btn-inner">
               <MiuixIcon :icon="Delete" :size="17" />
-              <span>清空</span>
+              <span>{{ t('sheet.log.clear') }}</span>
             </span>
           </MiuixButton>
         </div>
       </div>
     </MiuixBottomSheet>
 
-    <MiuixBottomSheet v-model="diagSheet" title="诊断信息">
+    <MiuixBottomSheet v-model="diagSheet" :title="t('sheet.diag.title')">
       <template #end-action>
-        <MiuixIconButton aria-label="复制诊断信息" @click="copyDiag">
+        <MiuixIconButton :aria-label="t('sheet.diag.copy')" @click="copyDiag">
           <MiuixIcon :icon="Copy" :size="19" />
         </MiuixIconButton>
       </template>
@@ -923,14 +1094,14 @@ onBeforeUnmount(() => {
       </div>
     </MiuixBottomSheet>
 
-    <MiuixDialog v-model="sponsorOpen" title="赞助支持">
+    <MiuixDialog v-model="sponsorOpen" :title="t('sponsor.title')">
       <div class="sponsor-card">
         <div class="sponsor-head">
           <button
             class="sponsor-heart"
             :class="{ 'is-popping': heartPopping }"
             type="button"
-            aria-label="感谢支持"
+            :aria-label="t('sponsor.title')"
             @click="pulseHeart"
           >
             <svg class="heart-ring heart-ring--1" viewBox="0 0 24 24" aria-hidden="true">
@@ -946,9 +1117,9 @@ onBeforeUnmount(() => {
             <MiuixIcon :icon="FavoritesFill" :size="24" />
           </button>
           <p class="sponsor-lead">
-            如若 ADB Disabler 对您有所帮助<br />
-            可否邀请开发者喝杯咖啡<br />
-            这将会是我的荣幸
+            {{ t('sponsor.lead1') }}<br />
+            {{ t('sponsor.lead2') }}<br />
+            {{ t('sponsor.lead3') }}
           </p>
         </div>
         <div class="sponsor-methods">
@@ -964,10 +1135,15 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <div class="sponsor-qr">
-          <img :src="currentSponsor.image" :alt="`${currentSponsor.label}赞赏码`" />
+          <img
+            :src="currentSponsor.image"
+            :alt="t('sponsor.qrAlt', { name: currentSponsor.label })"
+          />
         </div>
         <p class="sponsor-hint">{{ currentSponsor.hint }}</p>
-        <MiuixButton class="sponsor-close" @click="sponsorOpen = false">关闭</MiuixButton>
+        <MiuixButton class="sponsor-close" @click="sponsorOpen = false">
+          {{ t('sponsor.close') }}
+        </MiuixButton>
       </div>
     </MiuixDialog>
 
@@ -977,7 +1153,9 @@ onBeforeUnmount(() => {
       :summary="confirmState.summary"
     >
       <div class="dialog-actions">
-        <MiuixButton class="dialog-btn" @click="confirmState.open = false">取消</MiuixButton>
+        <MiuixButton class="dialog-btn" @click="confirmState.open = false">
+          {{ t('confirm.cancel') }}
+        </MiuixButton>
         <MiuixButton
           class="dialog-btn"
           :class="{ 'danger-fill': confirmState.danger }"
