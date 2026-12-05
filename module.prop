@@ -1,7 +1,7 @@
 id=adbdisabler
 name=ADB Disabler
-version=1.1.1
-versionCode=10101
+version=1.1.2
+versionCode=10102
 author=Shuoh118
 description=Blocks adb,dev options,OEM unlock at boot
 webui=1

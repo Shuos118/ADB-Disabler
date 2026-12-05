@@ -7,7 +7,7 @@
 
 ## Install
 
-Download `ADB-Disabler-1.1.1.zip`, flash it in your manager, and reboot.
+Download `ADB-Disabler-1.1.2.zip`, flash it in your manager, and reboot.
 
 | Manager | Version |
 |---|---|
