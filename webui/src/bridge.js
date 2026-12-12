@@ -335,7 +335,7 @@ function demoStatusText() {
   return [
     'MODDIR=/data/adb/modules/adbdisabler',
     'MANAGER=KernelSU',
-    'VERSION=1.1.3',
+    'VERSION=1.1.4',
     'NAME=ADB Disabler',
     `ADB_ENABLED=${on(demoState.adb)}`,
     `DEV_SETTINGS=${on(demoState.dev)}`,

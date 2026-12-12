@@ -356,7 +356,7 @@ const busy = computed(
   () => sealing.value || Object.keys(pending).some((key) => pending[key]),
 )
 
-const moduleVersion = computed(() => status.version || '1.1.3')
+const moduleVersion = computed(() => status.version || '1.1.4')
 const deviceModel = computed(
   () => status.model || status.modelAlt || t('diag.unknownDevice'),
 )
