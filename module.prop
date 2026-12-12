@@ -7,4 +7,4 @@ description=Blocks adb,dev options,OEM unlock at boot
 webui=1
 webuiIcon=icon.png
 actionIcon=icon.png
-updateJson=https://raw.githubusercontent.com/Shuos118/ADB-Disabler/main/update.json
+updateJson=https://cdn.jsdelivr.net/gh/Shuos118/ADB-Disabler@main/update.json
