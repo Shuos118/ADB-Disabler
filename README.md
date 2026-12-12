@@ -7,7 +7,7 @@
 
 ## Install
 
-Download `ADB-Disabler-1.1.2.zip`, flash it in your manager, and reboot.
+Download `ADB-Disabler-1.1.3.zip`, flash it in your manager, and reboot.
 
 | Manager | Version |
 |---|---|
@@ -29,6 +29,9 @@ and follows the Miuix / HyperOS design language.
 A built-in language panel follows the system language by default and also lets
 you pick one manually: 简体中文, 繁體中文, English, 日本語, 한국어, Русский,
 Español, Deutsch, Français, Português.
+The manager's action button (`action.sh`) re-applies every protection
+immediately, without rebooting.
+
 
 ## Build
 

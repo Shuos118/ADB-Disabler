@@ -149,10 +149,7 @@ export const MESSAGES = {
     'toast.sealFail': '启用失败：{msg}',
 
     'lang.title': '语言',
-    'lang.sub': '默认跟随系统语言，可手动指定',
-    'lang.hint': '默认跟随系统语言',
     'lang.auto': '跟随系统',
-    'lang.autoValue': '自动（{lang}）',
   },
 
   'zh-TW': {
@@ -284,10 +281,7 @@ export const MESSAGES = {
     'toast.sealFail': '啟用失敗：{msg}',
 
     'lang.title': '語言',
-    'lang.sub': '預設跟隨系統語言，可手動指定',
-    'lang.hint': '預設跟隨系統語言',
     'lang.auto': '跟隨系統',
-    'lang.autoValue': '自動（{lang}）',
   },
 
   en: {
@@ -422,10 +416,7 @@ export const MESSAGES = {
     'toast.sealFail': 'Enable failed: {msg}',
 
     'lang.title': 'Language',
-    'lang.sub': 'Follows the system language by default; pick one manually if you like',
-    'lang.hint': 'Follows the system language',
     'lang.auto': 'Follow system',
-    'lang.autoValue': 'Automatic ({lang})',
   },
 
   ja: {
@@ -561,10 +552,7 @@ export const MESSAGES = {
     'toast.sealFail': '有効化に失敗：{msg}',
 
     'lang.title': '言語',
-    'lang.sub': '既定ではシステム言語に従います。手動で指定もできます',
-    'lang.hint': '既定ではシステム言語に従います',
     'lang.auto': 'システムに従う',
-    'lang.autoValue': '自動（{lang}）',
   },
 
   ko: {
@@ -700,10 +688,7 @@ export const MESSAGES = {
     'toast.sealFail': '켜기 실패: {msg}',
 
     'lang.title': '언어',
-    'lang.sub': '기본값은 시스템 언어를 따릅니다. 직접 지정할 수도 있습니다',
-    'lang.hint': '기본값은 시스템 언어입니다',
     'lang.auto': '시스템 따르기',
-    'lang.autoValue': '자동 ({lang})',
   },
 
   ru: {
@@ -839,10 +824,7 @@ export const MESSAGES = {
     'toast.sealFail': 'Не удалось включить: {msg}',
 
     'lang.title': 'Язык',
-    'lang.sub': 'По умолчанию используется язык системы, можно выбрать вручную',
-    'lang.hint': 'По умолчанию — как в системе',
     'lang.auto': 'Как в системе',
-    'lang.autoValue': 'Авто ({lang})',
   },
 
   es: {
@@ -978,10 +960,7 @@ export const MESSAGES = {
     'toast.sealFail': 'Error al activar: {msg}',
 
     'lang.title': 'Idioma',
-    'lang.sub': 'Por defecto sigue el idioma del sistema; puedes elegirlo manualmente',
-    'lang.hint': 'Sigue el idioma del sistema',
     'lang.auto': 'Seguir el sistema',
-    'lang.autoValue': 'Automático ({lang})',
   },
 
   de: {
@@ -1117,10 +1096,7 @@ export const MESSAGES = {
     'toast.sealFail': 'Aktivieren fehlgeschlagen: {msg}',
 
     'lang.title': 'Sprache',
-    'lang.sub': 'Standardmäßig wird die Systemsprache verwendet, manuell wählbar',
-    'lang.hint': 'Standardmäßig Systemsprache',
     'lang.auto': 'Systemsprache',
-    'lang.autoValue': 'Automatisch ({lang})',
   },
 
   fr: {
@@ -1256,10 +1232,7 @@ export const MESSAGES = {
     'toast.sealFail': 'Échec de l’activation : {msg}',
 
     'lang.title': 'Langue',
-    'lang.sub': 'Suit la langue du système par défaut, choix manuel possible',
-    'lang.hint': 'Suit la langue du système',
     'lang.auto': 'Suivre le système',
-    'lang.autoValue': 'Automatique ({lang})',
   },
 
   'pt-BR': {
@@ -1395,10 +1368,7 @@ export const MESSAGES = {
     'toast.sealFail': 'Falha ao ativar: {msg}',
 
     'lang.title': 'Idioma',
-    'lang.sub': 'Segue o idioma do sistema por padrão; você pode escolher manualmente',
-    'lang.hint': 'Segue o idioma do sistema',
     'lang.auto': 'Seguir o sistema',
-    'lang.autoValue': 'Automático ({lang})',
   },
 }
 
